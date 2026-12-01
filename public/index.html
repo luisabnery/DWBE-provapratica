@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro de Pessoas</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; margin: 20px; }
+    form input { display: block; width: 300px; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
+    button { padding: 8px 12px; cursor: pointer; }
+    table { border-collapse: collapse; margin-top: 20px; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f2f2f2; }
+  </style>
+</head>
+<body>
+  <h1>Cadastro de Pessoas</h1>
+
+  <form id="formPessoa">
+    <input type="hidden" id="id">
+    <input type="text" id="nome" placeholder="Nome" required>
+    <input type="text" id="nomeMae" placeholder="Nome da Mãe" required>
+    <input type="text" id="nomePai" placeholder="Nome do Pai" required>
+    <input type="date" id="nascimento" required>
+    <input type="text" id="naturalidade" placeholder="Naturalidade" required>
+    <input type="text" id="nacionalidade" placeholder="Nacionalidade" required>
+    <button type="submit">Salvar</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Nome</th><th>Mãe</th><th>Pai</th>
+        <th>Nascimento</th><th>Naturalidade</th><th>Nacionalidade</th><th>Ações</th>
+      </tr>
+    </thead>
+    <tbody id="tabela"></tbody>
+  </table>
+
+  <script>
+    const API = "/api/pessoas";
+    const form = document.getElementById("formPessoa");
+    const campos = {
+      id: document.getElementById("id"),
+      nome: document.getElementById("nome"),
+      nomeMae: document.getElementById("nomeMae"),
+      nomePai: document.getElementById("nomePai"),
+      nascimento: document.getElementById("nascimento"),
+      naturalidade: document.getElementById("naturalidade"),
+      nacionalidade: document.getElementById("nacionalidade")
+    };
+
+    function formatarData(iso) {
+      if (!iso) return "";
+      const [a, m, d] = iso.split("-");
+      return `${d}/${m}/${a}`;
+    }
+
+    function esc(t) {
+      const el = document.createElement("div");
+      el.textContent = t ?? "";
+      return el.innerHTML;
+    }
+
+    async function listar() {
+      const resp = await fetch(API);
+      const pessoas = await resp.json();
+      document.getElementById("tabela").innerHTML = pessoas.map(p => `
+        <tr>
+          <td>${p.Id}</td>
+          <td>${esc(p.Nome)}</td>
+          <td>${esc(p.Nome_Mae)}</td>
+          <td>${esc(p.Nome_Pai)}</td>
+          <td>${formatarData(p.Nascimento)}</td>
+          <td>${esc(p.Naturalidade)}</td>
+          <td>${esc(p.Nacionalidade)}</td>
+          <td>
+            <button onclick="editar(${p.Id})">Editar</button>
+            <button onclick="excluir(${p.Id})">Excluir</button>
+          </td>
+        </tr>`).join("");
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pessoa = {
+        Nome: campos.nome.value,
+        Nome_Mae: campos.nomeMae.value,
+        Nome_Pai: campos.nomePai.value,
+        Nascimento: campos.nascimento.value,
+        Naturalidade: campos.naturalidade.value,
+        Nacionalidade: campos.nacionalidade.value
+      };
+      const id = campos.id.value;
+      await fetch(id ? `${API}/${id}` : API, {
+        method: id ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(pessoa)
+      });
+      form.reset();
+      campos.id.value = "";
+      listar();
+    });
+
+    async function editar(id) {
+      const p = await (await fetch(`${API}/${id}`)).json();
+      campos.id.value = p.Id;
+      campos.nome.value = p.Nome;
+      campos.nomeMae.value = p.Nome_Mae;
+      campos.nomePai.value = p.Nome_Pai;
+      campos.nascimento.value = p.Nascimento;
+      campos.naturalidade.value = p.Naturalidade;
+      campos.nacionalidade.value = p.Nacionalidade;
+      window.scrollTo(0, 0);
+    }
+
+    async function excluir(id) {
+      if (!confirm("Excluir esta pessoa?")) return;
+      await fetch(`${API}/${id}`, { method: "DELETE" });
+      listar();
+    }
+
+    listar();
+  </script>
+</body>
+</html>
